@@ -15,15 +15,15 @@ const profileRoutes = require("./routes/profileRoutes");
 const codeExecutionRoutes = require("./routes/codeExecutionRoutes");
 const doubtRoutes = require("./routes/doubtRoutes");
 const submissionRoutes = require("./routes/submissionRoutes");
+const mentorRoutes = require("./routes/mentorRoutes");
 
 /*
 ====================================
-MENTOR ROUTE
+NEW DASHBOARD ROUTE
 ====================================
 */
-
-const mentorRoutes = require(
-  "./routes/mentorRoutes"
+const dashboardRoutes = require(
+  "./routes/dashboardRoutes"
 );
 
 const app = express();
@@ -103,15 +103,20 @@ app.use(
   submissionRoutes
 );
 
+app.use(
+  "/api/mentor",
+  mentorRoutes
+);
+
 /*
 ====================================
-MENTOR API
+NEW DASHBOARD API
 ====================================
 */
 
 app.use(
-  "/api/mentor",
-  mentorRoutes
+  "/api/dashboard",
+  dashboardRoutes
 );
 
 /*
@@ -125,7 +130,7 @@ app.get("/", (req, res) => {
     success: true,
     message:
       "ArenaAI Backend Running Successfully",
-    version: "1.0.0",
+    version: "2.0.0",
   });
 });
 

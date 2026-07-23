@@ -1,30 +1,25 @@
 const User = require("../models/User");
-const AIQuestion = require("../models/AIQuestion");
 
-const generateQuestion = require(
-  "../services/aiQuestionGenerator"
-);
-
-const buildPrompt = require(
-  "../services/promptBuilder"
-);
-
-const getDifficulty = require(
-  "../services/difficultyEngine"
-);
+const generateQuestion = require("../services/aiQuestionGenerator");
+const buildPrompt = require("../services/promptBuilder");
+const getDifficulty = require("../services/difficultyEngine");
 
 const {
   topics,
   getRandomTopic,
-} = require(
-  "../services/topicEngine"
-);
+} = require("../services/topicEngine");
 
 const {
   getRecommendedTopic,
-} = require(
-  "../services/recommendationEngine"
-);
+} = require("../services/recommendationEngine");
+
+const {
+  getCachedQuestion,
+} = require("../services/questionCacheEngine");
+
+const {
+  saveQuestion,
+} = require("../services/questionSaver");
 
 exports.generateAIQuestion = async (
   req,
@@ -42,7 +37,7 @@ exports.generateAIQuestion = async (
 
     /*
     ====================================
-    Programming Language
+    Language
     ====================================
     */
 
@@ -64,12 +59,6 @@ exports.generateAIQuestion = async (
       );
     }
 
-    /*
-    ====================================
-    Guest User Defaults
-    ====================================
-    */
-
     if (!user) {
       user = {
         xp: 0,
@@ -85,7 +74,7 @@ exports.generateAIQuestion = async (
 
     /*
     ====================================
-    Difficulty Engine
+    Difficulty
     ====================================
     */
 
@@ -94,7 +83,7 @@ exports.generateAIQuestion = async (
 
     /*
     ====================================
-    Topic Recommendation
+    Topic
     ====================================
     */
 
@@ -114,7 +103,35 @@ exports.generateAIQuestion = async (
 
     /*
     ====================================
-    Prompt Builder
+    CACHE CHECK
+    ====================================
+    */
+
+    const cachedQuestion =
+      await getCachedQuestion({
+        arena,
+        topic,
+        difficulty,
+        language,
+      });
+
+    if (cachedQuestion) {
+      return res.status(200).json({
+        success: true,
+        question: cachedQuestion,
+        cached: true,
+        meta: {
+          arena,
+          topic,
+          difficulty,
+          language,
+        },
+      });
+    }
+
+    /*
+    ====================================
+    Build Prompt
     ====================================
     */
 
@@ -130,7 +147,7 @@ exports.generateAIQuestion = async (
 
     /*
     ====================================
-    Generate AI Question
+    Generate Question
     ====================================
     */
 
@@ -141,10 +158,10 @@ exports.generateAIQuestion = async (
 
     question.arena = arena;
     question.topic = topic;
-    question.difficulty =
-      difficulty;
     question.language =
       language;
+    question.difficulty =
+      difficulty;
 
     /*
     ====================================
@@ -153,7 +170,7 @@ exports.generateAIQuestion = async (
     */
 
     const savedQuestion =
-      await AIQuestion.create({
+      await saveQuestion({
         title:
           question.title,
         description:
@@ -173,20 +190,19 @@ exports.generateAIQuestion = async (
           50,
       });
 
-    /*
-    ====================================
-    Return MongoDB ID
-    ====================================
-    */
-
     question._id =
       savedQuestion._id;
 
-    res.status(200).json({
+    /*
+    ====================================
+    Response
+    ====================================
+    */
+
+    return res.status(200).json({
       success: true,
-
       question,
-
+      cached: false,
       meta: {
         arena,
         topic,
@@ -197,7 +213,7 @@ exports.generateAIQuestion = async (
   } catch (error) {
     console.log(error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message:
         "Failed to generate AI question",
