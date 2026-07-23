@@ -6,17 +6,30 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim: true,
     },
 
     email: {
       type: String,
       required: true,
       unique: true,
+      lowercase: true,
+      trim: true,
     },
 
     password: {
       type: String,
       required: true,
+    },
+
+    avatar: {
+      type: String,
+      default: "",
+    },
+
+    bio: {
+      type: String,
+      default: "",
     },
 
     xp: {
@@ -29,32 +42,57 @@ const userSchema = new mongoose.Schema(
       default: 1,
     },
 
-    streak: {
+    rating: {
+      type: Number,
+      default: 1000,
+    },
+
+    codingSolved: {
       type: Number,
       default: 0,
     },
 
-    solvedProblems: {
+    debuggingSolved: {
       type: Number,
       default: 0,
     },
 
-    codingRating: {
+    securitySolved: {
       type: Number,
       default: 0,
     },
 
-    debuggingRating: {
+    hintsUsed: {
       type: Number,
       default: 0,
     },
 
-    securityRating: {
+    totalSubmissions: {
       type: Number,
       default: 0,
     },
 
-    recentActivity: {
+    correctSubmissions: {
+      type: Number,
+      default: 0,
+    },
+
+    currentStreak: {
+      type: Number,
+      default: 0,
+    },
+
+    maxStreak: {
+      type: Number,
+      default: 0,
+    },
+
+    lastSolvedDate: {
+      type: Date,
+      default: null,
+    },
+
+    badges: {
       type: [String],
       default: [],
     },

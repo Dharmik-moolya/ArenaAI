@@ -1,40 +1,51 @@
 import { useState } from "react";
+
 import Sidebar from "../../components/Dashboard/Sidebar";
 import TopNavbar from "../../components/Dashboard/TopNavbar";
 
 export default function Doubts() {
-  const [question, setQuestion] = useState("");
+  const [doubt, setDoubt] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [doubts, setDoubts] = useState([
-    {
-      id: 1,
-      user: "Dharmik",
-      title: "How does binary search work?",
-      category: "DSA",
-    },
-    {
-      id: 2,
-      user: "Rahul",
-      title: "Difference between let and var in JavaScript?",
-      category: "JavaScript",
-    },
-  ]);
+  const submitDoubt = async () => {
+    if (!doubt.trim()) return;
 
-  const submitDoubt = () => {
-    if (!question.trim()) return;
+    try {
+      setLoading(true);
 
-    const user =
-      JSON.parse(localStorage.getItem("user")) || {};
+      const response = await fetch(
+        "http://localhost:5000/api/doubt",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+          body: JSON.stringify({
+            doubt,
+          }),
+        }
+      );
 
-    const newDoubt = {
-      id: Date.now(),
-      user: user.username || "Anonymous",
-      title: question,
-      category: "General",
-    };
+      const data = await response.json();
 
-    setDoubts([newDoubt, ...doubts]);
-    setQuestion("");
+      if (data.success) {
+        setAnswer(data.answer);
+      } else {
+        setAnswer(
+          "Failed to get answer."
+        );
+      }
+    } catch (error) {
+      console.log(error);
+
+      setAnswer(
+        "Server connection failed."
+      );
+    }
+
+    setLoading(false);
   };
 
   return (
@@ -44,55 +55,43 @@ export default function Doubts() {
       <div className="flex flex-1 flex-col">
         <TopNavbar />
 
-        <main className="p-8">
-          <h1 className="mb-8 text-5xl font-black text-white">
-            Doubt Desk 💡
+        <main className="flex-1 p-8">
+          <h1 className="text-5xl font-black text-white mb-6">
+            AI Doubt Desk
           </h1>
 
-          <div className="mb-10 rounded-3xl bg-[#0B1220] p-6">
-            <h2 className="mb-4 text-2xl font-bold text-white">
-              Ask Your Doubt
-            </h2>
-
+          <div className="rounded-3xl bg-[#0B1220] p-6">
             <textarea
-              value={question}
+              value={doubt}
               onChange={(e) =>
-                setQuestion(e.target.value)
+                setDoubt(e.target.value)
               }
-              placeholder="Type your coding doubt here..."
-              className="h-40 w-full rounded-2xl border border-cyan-500/20 bg-[#05070A] p-4 text-white outline-none focus:border-cyan-400"
+              placeholder="Ask your coding doubt..."
+              className="w-full h-40 rounded-2xl bg-[#05070A] border border-white/10 p-5 text-white outline-none"
             />
 
             <button
               onClick={submitDoubt}
-              className="mt-5 rounded-xl bg-cyan-400 px-6 py-3 font-bold text-black transition hover:bg-cyan-300"
+              disabled={loading}
+              className="mt-5 rounded-xl bg-cyan-400 px-6 py-3 font-bold text-black hover:bg-cyan-300"
             >
-              Post Doubt
+              {loading
+                ? "Thinking..."
+                : "Ask ArenaAI"}
             </button>
           </div>
 
-          <div className="space-y-5">
-            {doubts.map((doubt) => (
-              <div
-                key={doubt.id}
-                className="rounded-3xl bg-[#0B1220] p-6"
-              >
-                <div className="mb-2 flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-white">
-                    {doubt.title}
-                  </h2>
+          {answer && (
+            <div className="mt-8 rounded-3xl bg-[#0B1220] p-6">
+              <h2 className="text-2xl font-bold text-cyan-400 mb-4">
+                ArenaAI Answer
+              </h2>
 
-                  <span className="rounded-full bg-cyan-400/20 px-3 py-1 text-sm text-cyan-400">
-                    {doubt.category}
-                  </span>
-                </div>
-
-                <p className="text-slate-400">
-                  Asked by {doubt.user}
-                </p>
-              </div>
-            ))}
-          </div>
+              <p className="text-slate-300 whitespace-pre-wrap">
+                {answer}
+              </p>
+            </div>
+          )}
         </main>
       </div>
     </div>

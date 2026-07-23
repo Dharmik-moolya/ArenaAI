@@ -37,10 +37,25 @@ export default function Login() {
         return;
       }
 
-      localStorage.setItem("token", data.token);
+      // Save login data
+      localStorage.setItem(
+        "token",
+        data.token
+      );
+
       localStorage.setItem(
         "user",
         JSON.stringify(data.user)
+      );
+
+      localStorage.setItem(
+        "userId",
+        data.user._id
+      );
+
+      localStorage.setItem(
+        "username",
+        data.user.username
       );
 
       alert("Login successful");
@@ -49,7 +64,9 @@ export default function Login() {
 
     } catch (error) {
       console.error(error);
-      alert("Failed to connect to backend");
+      alert(
+        "Failed to connect to backend"
+      );
     }
   };
 
@@ -64,7 +81,9 @@ export default function Login() {
           type="email"
           placeholder="Enter your email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) =>
+            setEmail(e.target.value)
+          }
         />
 
         <AuthInput
@@ -72,7 +91,9 @@ export default function Login() {
           type="password"
           placeholder="Enter your password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) =>
+            setPassword(e.target.value)
+          }
         />
 
         <AuthButton onClick={handleLogin}>

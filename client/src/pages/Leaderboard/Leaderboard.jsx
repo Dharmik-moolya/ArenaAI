@@ -1,80 +1,135 @@
 import { useEffect, useState } from "react";
-
 import Sidebar from "../../components/Dashboard/Sidebar";
 import TopNavbar from "../../components/Dashboard/TopNavbar";
 
 export default function Leaderboard() {
-  const [users, setUsers] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [arena, setArena] = useState("global");
+
+  const fetchLeaderboard = async (
+    selectedArena = "global"
+  ) => {
+    try {
+      setLoading(true);
+
+      let url =
+        "http://localhost:5000/api/leaderboard";
+
+      if (selectedArena !== "global") {
+        url = `http://localhost:5000/api/leaderboard/${selectedArena}`;
+      }
+
+      const response = await fetch(url);
+
+      const data = await response.json();
+
+      if (data.success) {
+        setLeaderboard(
+          data.leaderboard
+        );
+      }
+
+      setLoading(false);
+    } catch (error) {
+      console.log(error);
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetch(
-      "http://localhost:5000/api/users/leaderboard"
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setUsers(data.users);
-        }
-      })
-      .catch((error) =>
-        console.log(error)
-      );
-  }, []);
+    fetchLeaderboard(arena);
+  }, [arena]);
 
   return (
     <div className="flex min-h-screen bg-[#05070A]">
-
       <Sidebar />
 
       <div className="flex flex-1 flex-col">
-
         <TopNavbar />
 
-        <main className="p-8">
+        <main className="flex-1 p-8">
 
-          <h1 className="mb-8 text-5xl font-black text-white">
-            Leaderboard 🏆
-          </h1>
+          <div className="mb-8 flex items-center justify-between">
 
-          <div className="space-y-4">
+            <h1 className="text-5xl font-black text-white">
+              Leaderboard
+            </h1>
 
-            {users.map(
-              (user, index) => (
-                <div
-                  key={user._id}
-                  className="flex items-center justify-between rounded-3xl bg-[#0B1220] p-6"
-                >
-                  <div className="flex items-center gap-6">
+            <select
+              value={arena}
+              onChange={(e) =>
+                setArena(e.target.value)
+              }
+              className="rounded-xl bg-[#0B1220] p-3 text-white outline-none"
+            >
+              <option value="global">
+                Global
+              </option>
 
-                    <div className="text-3xl font-black text-yellow-400">
+              <option value="coding">
+                Coding
+              </option>
+
+              <option value="debugging">
+                Debugging
+              </option>
+
+              <option value="security">
+                Security
+              </option>
+
+            </select>
+
+          </div>
+
+          <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0B1220]">
+
+            <div className="grid grid-cols-6 border-b border-white/10 p-5 font-bold text-slate-400">
+              <div>Rank</div>
+              <div>Username</div>
+              <div>XP</div>
+              <div>Level</div>
+              <div>Rating</div>
+              <div>Streak</div>
+            </div>
+
+            {loading ? (
+              <div className="p-10 text-center text-white">
+                Loading Leaderboard...
+              </div>
+            ) : (
+              leaderboard.map(
+                (user, index) => (
+                  <div
+                    key={user._id}
+                    className="grid grid-cols-6 border-b border-white/5 p-5 text-white"
+                  >
+                    <div>
                       #{index + 1}
                     </div>
 
                     <div>
-                      <h2 className="text-2xl font-bold text-white">
-                        {user.username}
-                      </h2>
-
-                      <p className="text-slate-400">
-                        Level {user.level}
-                      </p>
+                      {user.username}
                     </div>
 
+                    <div>
+                      {user.xp}
+                    </div>
+
+                    <div>
+                      Lv.{user.level}
+                    </div>
+
+                    <div>
+                      {user.hiddenRating}
+                    </div>
+
+                    <div>
+                      🔥 {user.currentStreak}
+                    </div>
                   </div>
-
-                  <div className="text-right">
-
-                    <p className="text-2xl font-bold text-cyan-400">
-                      {user.xp} XP
-                    </p>
-
-                    <p className="text-slate-400">
-                      🔥 {user.streak} Day Streak
-                    </p>
-
-                  </div>
-
-                </div>
+                )
               )
             )}
 

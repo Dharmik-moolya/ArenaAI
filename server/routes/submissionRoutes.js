@@ -1,5 +1,7 @@
 const express = require("express");
 
+console.log("✅ Submission routes loaded");
+
 const router = express.Router();
 
 const protect = require(

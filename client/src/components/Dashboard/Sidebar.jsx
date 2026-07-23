@@ -21,9 +21,9 @@ const menuItems = [
     path: "/arena",
   },
   {
-    name: "Doubt Desk",
+    name: "Doubts",
     icon: BrainCircuit,
-    path: "/doubt-desk",
+    path: "/doubts",
   },
   {
     name: "Leaderboard",

@@ -1,58 +1,139 @@
+require("dotenv").config();
+
 const express = require("express");
+const mongoose = require("mongoose");
 const cors = require("cors");
-const dotenv = require("dotenv");
-
-const connectDB = require("./config/db");
-
-dotenv.config();
-
-connectDB();
-
-const app = express();
-
-/* ---------------- Middleware ---------------- */
-
-app.use(
-  cors({
-    origin: "http://localhost:5173",
-    credentials: true,
-  })
-);
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-/* ---------------- Route Imports ---------------- */
 
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const questionRoutes = require("./routes/questionRoutes");
-const xpRoutes = require("./routes/xpRoutes");
+const aiQuestionRoutes = require("./routes/aiQuestionRoutes");
+const codeEvaluationRoutes = require("./routes/codeEvaluationRoutes");
+const userProgressRoutes = require("./routes/userProgressRoutes");
+const leaderboardRoutes = require("./routes/leaderboardRoutes");
+const profileRoutes = require("./routes/profileRoutes");
+const codeExecutionRoutes = require("./routes/codeExecutionRoutes");
+const doubtRoutes = require("./routes/doubtRoutes");
 const submissionRoutes = require("./routes/submissionRoutes");
 
-/* ---------------- Health Check ---------------- */
+/*
+====================================
+MENTOR ROUTE
+====================================
+*/
 
-app.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "DevArena Backend Running 🚀",
-    version: "1.0.0",
-  });
-});
+const mentorRoutes = require(
+  "./routes/mentorRoutes"
+);
 
-/* ---------------- API Routes ---------------- */
+const app = express();
+
+/*
+====================================
+Middleware
+====================================
+*/
+
+app.use(cors());
+
+app.use(
+  express.json({
+    limit: "10mb",
+  })
+);
+
+app.use(
+  express.urlencoded({
+    extended: true,
+  })
+);
+
+/*
+====================================
+Routes
+====================================
+*/
 
 app.use("/api/auth", authRoutes);
 
 app.use("/api/users", userRoutes);
 
-app.use("/api/questions", questionRoutes);
+app.use(
+  "/api/questions",
+  questionRoutes
+);
 
-app.use("/api/xp", xpRoutes);
+app.use(
+  "/api/ai-question",
+  aiQuestionRoutes
+);
 
-app.use("/api/submission", submissionRoutes);
+app.use(
+  "/api/evaluation",
+  codeEvaluationRoutes
+);
 
-/* ---------------- 404 Handler ---------------- */
+app.use(
+  "/api/progress",
+  userProgressRoutes
+);
+
+app.use(
+  "/api/leaderboard",
+  leaderboardRoutes
+);
+
+app.use(
+  "/api/profile",
+  profileRoutes
+);
+
+app.use(
+  "/api/code",
+  codeExecutionRoutes
+);
+
+app.use(
+  "/api/doubt",
+  doubtRoutes
+);
+
+app.use(
+  "/api/submission",
+  submissionRoutes
+);
+
+/*
+====================================
+MENTOR API
+====================================
+*/
+
+app.use(
+  "/api/mentor",
+  mentorRoutes
+);
+
+/*
+====================================
+Health Check
+====================================
+*/
+
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message:
+      "ArenaAI Backend Running Successfully",
+    version: "1.0.0",
+  });
+});
+
+/*
+====================================
+404 Handler
+====================================
+*/
 
 app.use((req, res) => {
   res.status(404).json({
@@ -61,23 +142,32 @@ app.use((req, res) => {
   });
 });
 
-/* ---------------- Global Error Handler ---------------- */
+/*
+====================================
+MongoDB Connection
+====================================
+*/
 
-app.use((err, req, res, next) => {
-  console.error(err.stack);
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => {
+    console.log(
+      "✅ MongoDB Connected"
+    );
 
-  res.status(500).json({
-    success: false,
-    message: "Internal Server Error",
+    const PORT =
+      process.env.PORT || 5000;
+
+    app.listen(PORT, () => {
+      console.log(
+        `🚀 Server running on port ${PORT}`
+      );
+    });
+  })
+  .catch((error) => {
+    console.log(
+      "❌ MongoDB Connection Failed"
+    );
+
+    console.log(error.message);
   });
-});
-
-/* ---------------- Server Start ---------------- */
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(
-    `🚀 DevArena server running on port ${PORT}`
-  );
-});

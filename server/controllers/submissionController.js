@@ -1,18 +1,19 @@
 const User = require("../models/User");
-const Question = require("../models/Question");
+const UserQuestion = require("../models/UserQuestion");
 
 const submitSolution = async (req, res) => {
   try {
     const {
-      questionId,
       arena,
       isCorrect,
-      xpEarned,
+      questionId,
+      topic,
+      difficulty,
+      hintsUsed = 0,
+      timeTaken = 0,
     } = req.body;
 
-    const user = await User.findById(
-      req.user._id
-    );
+    const user = await User.findById(req.user._id);
 
     if (!user) {
       return res.status(404).json({
@@ -21,69 +22,162 @@ const submitSolution = async (req, res) => {
       });
     }
 
-    const question =
-      await Question.findById(
-        questionId
-      );
+    /*
+    ====================================
+    Total Submission
+    ====================================
+    */
 
-    if (!question) {
-      return res.status(404).json({
-        success: false,
-        message: "Question not found",
-      });
-    }
+    user.totalSubmissions += 1;
+
+    let earnedXP = 0;
+
+    /*
+    ====================================
+    Correct Solution
+    ====================================
+    */
 
     if (isCorrect) {
-      user.xp += xpEarned;
+      earnedXP = 50;
 
-      user.solvedProblems += 1;
+      user.correctSubmissions += 1;
+
+      user.xp += earnedXP;
+
+      /*
+      ====================================
+      Arena Statistics
+      ====================================
+      */
+
+      if (arena === "coding") {
+        user.codingSolved += 1;
+      }
+
+      if (arena === "debugging") {
+        user.debuggingSolved += 1;
+      }
+
+      if (arena === "security") {
+        user.securitySolved += 1;
+      }
+
+      /*
+      ====================================
+      Level System
+      ====================================
+      */
 
       user.level =
         Math.floor(user.xp / 100) + 1;
 
-      if (arena === "coding") {
-        user.codingRating += xpEarned;
+      /*
+      ====================================
+      Streak System
+      ====================================
+      */
+
+      const today = new Date();
+
+      if (!user.lastSolvedDate) {
+        user.currentStreak = 1;
+      } else {
+        const diff = Math.floor(
+          (today - new Date(user.lastSolvedDate)) /
+          (1000 * 60 * 60 * 24)
+        );
+
+        if (diff === 1) {
+          user.currentStreak += 1;
+        }
+
+        if (diff > 1) {
+          user.currentStreak = 1;
+        }
       }
 
-      if (arena === "debugging") {
-        user.debuggingRating += xpEarned;
-      }
-
-      if (arena === "security") {
-        user.securityRating += xpEarned;
-      }
-
-      user.recentActivity.unshift(
-        `Solved ${question.title} (+${xpEarned} XP)`
-      );
+      user.lastSolvedDate = today;
 
       if (
-        user.recentActivity.length > 20
+        user.currentStreak >
+        user.maxStreak
       ) {
-        user.recentActivity.pop();
+        user.maxStreak =
+          user.currentStreak;
       }
 
-      await user.save();
+      /*
+      ====================================
+      Save Question Memory
+      ====================================
+      */
+
+      if (questionId) {
+        const alreadySolved =
+          await UserQuestion.findOne({
+            user: user._id,
+            questionId,
+          });
+
+        if (!alreadySolved) {
+          await UserQuestion.create({
+            user: user._id,
+            questionId,
+            arena,
+            topic: topic || "General",
+            difficulty:
+              difficulty || "Medium",
+            solved: true,
+            attempts: 1,
+            hintsUsed,
+            timeTaken,
+            accuracy: 100,
+          });
+        } else {
+          alreadySolved.attempts += 1;
+          alreadySolved.solved = true;
+          alreadySolved.hintsUsed =
+            hintsUsed;
+          alreadySolved.timeTaken =
+            timeTaken;
+          alreadySolved.accuracy = 100;
+
+          await alreadySolved.save();
+        }
+      }
     }
 
-    res.status(200).json({
+    await user.save();
+
+    return res.status(200).json({
       success: true,
-      correct: isCorrect,
+
+      earnedXP,
+
       xp: user.xp,
+
       level: user.level,
-      solvedProblems:
-        user.solvedProblems,
-      codingRating:
-        user.codingRating,
-      debuggingRating:
-        user.debuggingRating,
-      securityRating:
-        user.securityRating,
+
+      codingSolved:
+        user.codingSolved,
+
+      debuggingSolved:
+        user.debuggingSolved,
+
+      securitySolved:
+        user.securitySolved,
+
+      streak:
+        user.currentStreak,
     });
   } catch (error) {
-    res.status(500).json({
+    console.log(error);
+
+    return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "XP update failed",
+      error: error.message,
     });
   }
 };

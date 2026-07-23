@@ -18,7 +18,11 @@ exports.registerUser = async (req, res) => {
     }
 
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const hashedPassword = await bcrypt.hash(
+      password,
+      salt
+    );
 
     const user = await User.create({
       username,
@@ -26,15 +30,49 @@ exports.registerUser = async (req, res) => {
       password: hashedPassword,
     });
 
+    const token = jwt.sign(
+      {
+        id: user._id,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "7d",
+      }
+    );
+
     res.status(201).json({
       success: true,
       message: "User created successfully",
+      token,
       user: {
-        id: user._id,
+        _id: user._id,
         username: user.username,
         email: user.email,
+
         xp: user.xp,
         level: user.level,
+        rating: user.rating,
+
+        codingSolved:
+          user.codingSolved,
+
+        debuggingSolved:
+          user.debuggingSolved,
+
+        securitySolved:
+          user.securitySolved,
+
+        hintsUsed:
+          user.hintsUsed,
+
+        currentStreak:
+          user.currentStreak,
+
+        maxStreak:
+          user.maxStreak,
+
+        badges:
+          user.badges,
       },
     });
   } catch (error) {
@@ -47,28 +85,35 @@ exports.registerUser = async (req, res) => {
 
 exports.loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
-
-    const user = await User.findOne({
+    const {
       email,
-    });
+      password,
+    } = req.body;
+
+    const user =
+      await User.findOne({
+        email,
+      });
 
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: "Invalid email or password",
+        message:
+          "Invalid email or password",
       });
     }
 
-    const isMatch = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isMatch =
+      await bcrypt.compare(
+        password,
+        user.password
+      );
 
     if (!isMatch) {
       return res.status(400).json({
         success: false,
-        message: "Invalid email or password",
+        message:
+          "Invalid email or password",
       });
     }
 
@@ -84,29 +129,69 @@ exports.loginUser = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Login successful",
+      message:
+        "Login successful",
+
       token,
+
       user: {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        xp: user.xp,
-        level: user.level,
-        streak: user.streak,
-        solvedProblems: user.solvedProblems,
+        _id: user._id,
+        username:
+          user.username,
+
+        email:
+          user.email,
+
+        xp:
+          user.xp,
+
+        level:
+          user.level,
+
+        rating:
+          user.rating,
+
+        codingSolved:
+          user.codingSolved,
+
+        debuggingSolved:
+          user.debuggingSolved,
+
+        securitySolved:
+          user.securitySolved,
+
+        hintsUsed:
+          user.hintsUsed,
+
+        totalSubmissions:
+          user.totalSubmissions,
+
+        correctSubmissions:
+          user.correctSubmissions,
+
+        currentStreak:
+          user.currentStreak,
+
+        maxStreak:
+          user.maxStreak,
+
+        badges:
+          user.badges,
       },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message:
+        error.message,
     });
   }
 };
 
-exports.getCurrentUser = async (req, res) => {
-  res.status(200).json({
-    success: true,
-    user: req.user,
-  });
-};
+exports.getCurrentUser =
+  async (req, res) => {
+    res.status(200).json({
+      success: true,
+      user: req.user,
+    });
+  };
