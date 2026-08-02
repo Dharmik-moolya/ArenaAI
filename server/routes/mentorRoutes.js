@@ -2,20 +2,26 @@ const express = require("express");
 
 const router = express.Router();
 
-const protect = require(
-  "../middleware/authMiddleware"
-);
-
 const {
-  getMentor,
+  getMentorReport,
 } = require(
   "../controllers/mentorController"
 );
 
+const authMiddleware = require(
+  "../middleware/authMiddleware"
+);
+
+/*
+=====================================
+AI Mentor Route
+=====================================
+*/
+
 router.get(
   "/",
-  protect,
-  getMentor
+  authMiddleware,
+  getMentorReport
 );
 
 module.exports = router;

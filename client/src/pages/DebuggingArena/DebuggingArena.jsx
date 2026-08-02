@@ -2,17 +2,83 @@ import { useEffect, useState } from "react";
 import Sidebar from "../../components/Dashboard/Sidebar";
 import TopNavbar from "../../components/Dashboard/TopNavbar";
 
+const languageStarterTemplates = {
+  javascript: `function solve(input) {
+  // Fix the bug here
+}
+
+console.log(solve(input));`,
+  python: `def solve(input):
+    # Fix the bug here
+    pass
+
+print(solve(input))`,
+  java: `public class Main {
+    public static void main(String[] args) {
+        // Fix the bug here
+    }
+}`,
+  cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    // Fix the bug here
+    return 0;
+}`,
+  c: `#include <stdio.h>
+
+int main() {
+    // Fix the bug here
+    return 0;
+}`,
+  typescript: `function solve(input: any) {
+  // Fix the bug here
+}
+
+console.log(solve(input));`,
+  go: `package main
+
+import "fmt"
+
+func main() {
+    // Fix the bug here
+    fmt.Println()
+}`,
+  rust: `fn main() {
+    // Fix the bug here
+}`,
+};
+
+const languageLabels = {
+  javascript: "JavaScript",
+  python: "Python",
+  java: "Java",
+  cpp: "C++",
+  c: "C",
+  typescript: "TypeScript",
+  go: "Go",
+  rust: "Rust",
+};
+
 export default function DebuggingArena() {
   const [question, setQuestion] = useState(null);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState("javascript");
+  const [running, setRunning] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [consoleOutput, setConsoleOutput] = useState(
+    "Run your code to see the output here."
+  );
 
   const fetchQuestion = async () => {
     try {
       setLoading(true);
+      setQuestion(null);
+      setConsoleOutput("Run your code to see the output here.");
 
       const response = await fetch(
-        "http://localhost:5000/api/ai-question/generate?type=debugging"
+        `http://localhost:5000/api/ai-question/generate?type=debugging&language=${selectedLanguage}`
       );
 
       const data = await response.json();
@@ -21,34 +87,162 @@ export default function DebuggingArena() {
         setQuestion(data.question);
 
         setCode(
-          data.question.starterCode ||
-            "// Fix the bug here"
+          data.question?.starterCode ||
+            data.question?.brokenCode ||
+            languageStarterTemplates[selectedLanguage] ||
+            languageStarterTemplates.javascript
         );
+      } else {
+        setConsoleOutput("Failed to load question.");
       }
 
       setLoading(false);
     } catch (error) {
       console.log(error);
+      setConsoleOutput("Failed to load question.");
       setLoading(false);
     }
   };
 
-  const submitFix = () => {
-    alert(
-      "Bug fix submitted successfully."
-    );
+  useEffect(() => {
+    fetchQuestion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLanguage]);
+
+  const runCode = async () => {
+    try {
+      setRunning(true);
+      setConsoleOutput("Running code...");
+
+      const response = await fetch(
+        "http://localhost:5000/api/code/run",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            code,
+            language: selectedLanguage,
+            testCases: question?.testCases || [],
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        const result = data.result;
+
+        setConsoleOutput(
+          typeof result === "string"
+            ? result
+            : JSON.stringify(result, null, 2)
+        );
+      } else {
+        setConsoleOutput(
+          data.message || "Code execution failed."
+        );
+      }
+    } catch (error) {
+      console.log(error);
+      setConsoleOutput("Code execution failed.");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const submitFix = async () => {
+    try {
+      setSubmitting(true);
+      setConsoleOutput("Evaluating bug fix...");
+
+      const evaluationResponse = await fetch(
+        "http://localhost:5000/api/evaluation/submit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            arena: "debugging",
+            question,
+            userCode: code,
+            language: selectedLanguage,
+          }),
+        }
+      );
+
+      const evaluationData = await evaluationResponse.json();
+
+      if (!evaluationData.success) {
+        setConsoleOutput("Bug fix evaluation failed.");
+        setSubmitting(false);
+        return;
+      }
+
+      const token = localStorage.getItem("token");
+
+      const submissionResponse = await fetch(
+        "http://localhost:5000/api/submission/submit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            questionId: question?._id,
+            arena: "debugging",
+            isCorrect: evaluationData.result.correct,
+            topic: question?.topic,
+            difficulty: question?.difficulty,
+            hintsUsed: 0,
+            timeTaken: 0,
+          }),
+        }
+      );
+
+      const submissionData = await submissionResponse.json();
+
+      if (!submissionData.success) {
+        setConsoleOutput("XP update failed.");
+        setSubmitting(false);
+        return;
+      }
+
+      setConsoleOutput(
+        `Result: ${
+          evaluationData.result.correct
+            ? "Correct ✅"
+            : "Incorrect ❌"
+        }
+
+XP Earned: ${submissionData.earnedXP}
+
+Current XP: ${submissionData.xp}
+
+Current Level: ${submissionData.level}
+
+Feedback:
+${evaluationData.result.feedback || "No feedback available."}`
+      );
+
+      fetchQuestion();
+    } catch (error) {
+      console.log(error);
+      setConsoleOutput("Failed to evaluate bug fix.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const showHint = () => {
-    alert(
+    setConsoleOutput(
       question?.hint ||
-        "Check loops, conditions, variables and edge cases."
+        "Check loops, conditions, variables, and edge cases."
     );
   };
-
-  useEffect(() => {
-    fetchQuestion();
-  }, []);
 
   return (
     <div className="flex min-h-screen bg-[#1e1e1e]">
@@ -58,9 +252,29 @@ export default function DebuggingArena() {
         <TopNavbar />
 
         <main className="flex flex-1 overflow-hidden">
-
-          {/* Question Panel */}
           <div className="w-[35%] overflow-y-auto border-r border-[#333] bg-[#252526] p-6">
+            <div className="mb-4">
+              <label className="mb-2 block text-sm font-semibold text-gray-300">
+                Language
+              </label>
+
+              <select
+                value={selectedLanguage}
+                onChange={(e) =>
+                  setSelectedLanguage(e.target.value)
+                }
+                className="w-full rounded-xl border border-[#444] bg-[#1e1e1e] px-4 py-3 text-white outline-none"
+              >
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+                <option value="typescript">TypeScript</option>
+                <option value="go">Go</option>
+                <option value="rust">Rust</option>
+              </select>
+            </div>
 
             {loading ? (
               <h1 className="text-2xl text-white">
@@ -69,16 +283,20 @@ export default function DebuggingArena() {
             ) : (
               <>
                 <h1 className="text-3xl font-bold text-white">
-                  {question?.title}
+                  {question?.title || "Debugging Arena"}
                 </h1>
 
-                <div className="mt-4 flex gap-3">
+                <div className="mt-4 flex flex-wrap gap-3">
                   <span className="rounded-lg bg-orange-500/20 px-3 py-1 text-orange-400">
-                    {question?.difficulty}
+                    {question?.difficulty || "Adaptive"}
                   </span>
 
                   <span className="rounded-lg bg-yellow-500/20 px-3 py-1 text-yellow-400">
-                    +{question?.xpReward} XP
+                    +{question?.xpReward || 50} XP
+                  </span>
+
+                  <span className="rounded-lg bg-cyan-500/20 px-3 py-1 text-cyan-400">
+                    {question?.topic || "Bug Fixing"}
                   </span>
                 </div>
 
@@ -87,32 +305,35 @@ export default function DebuggingArena() {
                 </p>
               </>
             )}
-
           </div>
 
-          {/* VS Code Style Editor */}
           <div className="flex flex-1 flex-col bg-[#1e1e1e]">
+            <div className="flex items-center justify-between border-b border-[#333] bg-[#2d2d2d] px-4 py-2 text-gray-300">
+              <span>bugfix.{languageLabels[selectedLanguage]?.toLowerCase() || "js"}</span>
 
-            <div className="border-b border-[#333] bg-[#2d2d2d] px-4 py-2 text-gray-300">
-              bugfix.js
+              <button
+                onClick={runCode}
+                disabled={running}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+              >
+                {running ? "Running..." : "Run Code"}
+              </button>
             </div>
 
             <textarea
               value={code}
-              onChange={(e) =>
-                setCode(e.target.value)
-              }
+              onChange={(e) => setCode(e.target.value)}
               spellCheck={false}
               className="flex-1 resize-none bg-[#1e1e1e] p-6 font-mono text-sm text-[#d4d4d4] outline-none"
             />
 
-            <div className="flex gap-4 border-t border-[#333] bg-[#252526] p-4">
-
+            <div className="flex flex-wrap gap-4 border-t border-[#333] bg-[#252526] p-4">
               <button
                 onClick={submitFix}
-                className="rounded-lg bg-green-600 px-5 py-2 font-bold hover:bg-green-500"
+                disabled={submitting}
+                className="rounded-lg bg-green-600 px-5 py-2 font-bold hover:bg-green-500 disabled:opacity-60"
               >
-                Submit Fix
+                {submitting ? "Submitting..." : "Submit Fix"}
               </button>
 
               <button
@@ -128,10 +349,18 @@ export default function DebuggingArena() {
               >
                 Next Bug
               </button>
+            </div>
 
+            <div className="border-t border-[#333] bg-[#101010] p-4">
+              <div className="mb-3 text-sm font-semibold text-gray-300">
+                Console Output
+              </div>
+
+              <pre className="min-h-40 whitespace-pre-wrap rounded-2xl border border-[#333] bg-black p-4 font-mono text-sm text-green-400">
+                {consoleOutput}
+              </pre>
             </div>
           </div>
-
         </main>
       </div>
     </div>

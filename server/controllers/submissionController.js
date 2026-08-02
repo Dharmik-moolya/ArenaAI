@@ -13,6 +13,8 @@ const submitSolution = async (req, res) => {
       timeTaken = 0,
     } = req.body;
 
+    console.log("Submission Body:", req.body);
+    
     const user = await User.findById(req.user._id);
 
     if (!user) {

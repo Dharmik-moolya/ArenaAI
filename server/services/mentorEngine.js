@@ -1,51 +1,184 @@
-function getMentorAdvice(user) {
-  let recommendation = "";
-  let estimatedXP = 50;
+const generateMentorReport = (user) => {
+  const xp = user.xp || 0;
+
+  const level = user.level || 1;
+
+  const coding = user.codingSolved || 0;
+
+  const debugging =
+    user.debuggingSolved || 0;
+
+  const security =
+    user.securitySolved || 0;
+
+  const total =
+    user.totalSubmissions || 0;
+
+  const correct =
+    user.correctSubmissions || 0;
+
+  const streak =
+    user.currentStreak || 0;
+
+  const hints =
+    user.hintsUsed || 0;
+
+  const accuracy =
+    total === 0
+      ? 0
+      : Math.round(
+          (correct / total) * 100
+        );
 
   /*
-  =====================================
-  Difficulty Recommendation
-  =====================================
+  ============================
+  Find Weak Area
+  ============================
   */
 
-  if (user.level <= 3) {
-    recommendation =
-      "Practice Arrays and Strings today.";
-    estimatedXP = 50;
+  const areas = [
+    {
+      name: "Coding",
+      value: coding,
+    },
+
+    {
+      name: "Debugging",
+      value: debugging,
+    },
+
+    {
+      name: "Security",
+      value: security,
+    },
+  ];
+
+  areas.sort(
+    (a, b) => a.value - b.value
+  );
+
+  const weakTopic =
+    areas[0].name;
+
+  /*
+  ============================
+  Next Topic
+  ============================
+  */
+
+  let nextTopic = "";
+
+  switch (weakTopic) {
+    case "Coding":
+      nextTopic =
+        "Arrays & Strings";
+      break;
+
+    case "Debugging":
+      nextTopic =
+        "Logic Errors";
+      break;
+
+    case "Security":
+      nextTopic =
+        "Authentication";
+      break;
+
+    default:
+      nextTopic =
+        "Practice";
   }
 
-  else if (user.level <= 6) {
-    recommendation =
-      "Try Hash Maps or Sliding Window.";
-    estimatedXP = 80;
-  }
+  /*
+  ============================
+  Confidence
+  ============================
+  */
 
-  else if (user.level <= 10) {
-    recommendation =
-      "Focus on Trees and Graphs.";
-    estimatedXP = 120;
-  }
+  let confidence =
+    Math.min(
+      100,
+      Math.round(
+        accuracy * 0.7 +
+          level * 2 +
+          streak
+      )
+    );
 
-  else {
-    recommendation =
-      "Challenge yourself with Dynamic Programming.";
-    estimatedXP = 200;
-  }
+  /*
+  ============================
+  Interview Readiness
+  ============================
+  */
+
+  let interviewReadiness =
+    Math.min(
+      100,
+      Math.round(
+        xp / 50
+      )
+    );
+
+  /*
+  ============================
+  Daily Goal
+  ============================
+  */
+
+  const dailyGoal =
+
+`Solve
+
+2 ${weakTopic} Challenges
+
+1 AI Revision Question
+
+Maintain your ${streak} day streak.`;
+
+  /*
+  ============================
+  Summary
+  ============================
+  */
+
+  const summary =
+
+`Great work!
+
+You are currently Level ${level}.
+
+Your accuracy is ${accuracy}%.
+
+Your weakest area is ${weakTopic}.
+
+Focus there before moving to harder concepts.`;
 
   return {
-    greeting:
-      "Welcome back!",
-    recommendation,
-    estimatedXP,
-    currentLevel:
-      user.level,
-    currentXP:
-      user.xp,
-    streak:
-      user.currentStreak,
-  };
-}
 
-module.exports = {
-  getMentorAdvice,
+    summary,
+
+    weakTopic,
+
+    nextTopic,
+
+    dailyGoal,
+
+    confidence,
+
+    interviewReadiness,
+
+    accuracy,
+
+    xp,
+
+    level,
+
+    streak,
+
+    hints,
+
+  };
 };
+
+module.exports =
+  generateMentorReport;

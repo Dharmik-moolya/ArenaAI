@@ -1,22 +1,22 @@
 const express = require("express");
 
-console.log("✅ Submission routes loaded");
-
 const router = express.Router();
 
-const protect = require(
-  "../middleware/authMiddleware"
-);
+const authMiddleware = require("../middleware/authMiddleware");
 
 const {
   submitSolution,
-} = require(
-  "../controllers/submissionController"
-);
+} = require("../controllers/submissionController");
+
+/*
+====================================
+Submit Solution
+====================================
+*/
 
 router.post(
   "/submit",
-  protect,
+  authMiddleware,
   submitSolution
 );
 

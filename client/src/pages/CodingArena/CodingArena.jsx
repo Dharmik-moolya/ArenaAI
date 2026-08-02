@@ -2,17 +2,83 @@ import { useEffect, useState } from "react";
 import Sidebar from "../../components/Dashboard/Sidebar";
 import TopNavbar from "../../components/Dashboard/TopNavbar";
 
+const languageStarterTemplates = {
+  javascript: `function solve(input) {
+  // Write your solution here
+}
+
+console.log(solve(input));`,
+  python: `def solve(input):
+    # Write your solution here
+    pass
+
+print(solve(input))`,
+  java: `public class Main {
+    public static void main(String[] args) {
+        // Write your solution here
+    }
+}`,
+  cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    // Write your solution here
+    return 0;
+}`,
+  c: `#include <stdio.h>
+
+int main() {
+    // Write your solution here
+    return 0;
+}`,
+  typescript: `function solve(input: any) {
+  // Write your solution here
+}
+
+console.log(solve(input));`,
+  go: `package main
+
+import "fmt"
+
+func main() {
+    // Write your solution here
+    fmt.Println()
+}`,
+  rust: `fn main() {
+    // Write your solution here
+}`,
+};
+
+const languageLabels = {
+  javascript: "JavaScript",
+  python: "Python",
+  java: "Java",
+  cpp: "C++",
+  c: "C",
+  typescript: "TypeScript",
+  go: "Go",
+  rust: "Rust",
+};
+
 export default function CodingArena() {
   const [question, setQuestion] = useState(null);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState("javascript");
+  const [running, setRunning] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [consoleOutput, setConsoleOutput] = useState(
+    "Run your code to see the output here."
+  );
 
   const fetchQuestion = async () => {
     try {
       setLoading(true);
+      setQuestion(null);
+      setConsoleOutput("Run your code to see the output here.");
 
       const response = await fetch(
-        "http://localhost:5000/api/ai-question/generate?type=coding"
+        `http://localhost:5000/api/ai-question/generate?type=coding&language=${selectedLanguage}`
       );
 
       const data = await response.json();
@@ -21,158 +87,160 @@ export default function CodingArena() {
         setQuestion(data.question);
 
         setCode(
-          data.question.starterCode ||
-          "// Write your solution here"
+          data.question?.starterCode ||
+            languageStarterTemplates[selectedLanguage] ||
+            languageStarterTemplates.javascript
         );
+      } else {
+        setConsoleOutput("Failed to load question.");
       }
 
       setLoading(false);
     } catch (error) {
       console.log(error);
+      setConsoleOutput("Failed to load question.");
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchQuestion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLanguage]);
+
+  const runCode = async () => {
+    try {
+      setRunning(true);
+      setConsoleOutput("Running code...");
+
+      const response = await fetch(
+        "http://localhost:5000/api/code/run",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            code,
+            language: selectedLanguage,
+            testCases: question?.testCases || [],
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        const result = data.result;
+
+        setConsoleOutput(
+          typeof result === "string"
+            ? result
+            : JSON.stringify(result, null, 2)
+        );
+      } else {
+        setConsoleOutput(
+          data.message || "Code execution failed."
+        );
+      }
+    } catch (error) {
+      console.log(error);
+      setConsoleOutput("Code execution failed.");
+    } finally {
+      setRunning(false);
     }
   };
 
   const submitCode = async () => {
     try {
-      /*
-      ============================
-      STEP 1 -> Evaluate Code
-      ============================
-      */
+      setSubmitting(true);
+      setConsoleOutput("Evaluating submission...");
 
-      const evaluationResponse =
-        await fetch(
-          "http://localhost:5000/api/evaluation/submit",
-          {
-            method: "POST",
+      const evaluationResponse = await fetch(
+        "http://localhost:5000/api/evaluation/submit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            arena: "coding",
+            question,
+            userCode: code,
+            language: selectedLanguage,
+          }),
+        }
+      );
 
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body: JSON.stringify({
-              arena: "coding",
-              question,
-              userCode: code,
-            }),
-          }
-        );
-
-      const evaluationData =
-        await evaluationResponse.json();
+      const evaluationData = await evaluationResponse.json();
 
       if (!evaluationData.success) {
-        alert(
-          "Code evaluation failed."
-        );
+        setConsoleOutput("Code evaluation failed.");
+        setSubmitting(false);
         return;
       }
 
-      /*
-      ============================
-      STEP 2 -> Update XP Engine
-      ============================
-      */
+      const token = localStorage.getItem("token");
 
-      const token =
-        localStorage.getItem(
-          "token"
-        );
+      const submissionResponse = await fetch(
+        "http://localhost:5000/api/submission/submit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            questionId: question?._id,
+            arena: "coding",
+            isCorrect: evaluationData.result.correct,
+            topic: question?.topic,
+            difficulty: question?.difficulty,
+            hintsUsed: 0,
+            timeTaken: 0,
+          }),
+        }
+      );
 
-      const submissionResponse =
-        await fetch(
-          "http://localhost:5000/api/submission/submit",
-          {
-            method: "POST",
+      const submissionData = await submissionResponse.json();
 
-            headers: {
-              "Content-Type":
-                "application/json",
-
-              Authorization:
-                `Bearer ${token}`,
-            },
-
-            body: JSON.stringify({
-              questionId:
-                question?._id,
-
-              arena: "coding",
-
-              isCorrect:
-                evaluationData.result
-                  .correct,
-            }),
-          }
-        );
-
-      const submissionData =
-        await submissionResponse.json();
-
-      if (
-        !submissionData.success
-      ) {
-        alert(
-          "XP update failed."
-        );
+      if (!submissionData.success) {
+        setConsoleOutput("XP update failed.");
+        setSubmitting(false);
         return;
       }
 
-      /*
-      ============================
-      STEP 3 -> Show Result
-      ============================
-      */
+      setConsoleOutput(
+        `Result: ${
+          evaluationData.result.correct
+            ? "Correct ✅"
+            : "Incorrect ❌"
+        }
 
-      alert(
-`Result: ${
-evaluationData.result.correct
-? "Correct ✅"
-: "Incorrect ❌"
-}
+XP Earned: ${submissionData.earnedXP}
 
-XP Earned:
-${submissionData.earnedXP}
+Current XP: ${submissionData.xp}
 
-Current XP:
-${submissionData.xp}
-
-Current Level:
-${submissionData.level}
+Current Level: ${submissionData.level}
 
 Feedback:
-${evaluationData.result.feedback}`
+${evaluationData.result.feedback || "No feedback available."}`
       );
-
-      /*
-      ============================
-      STEP 4 -> Load Next Question
-      ============================
-      */
 
       fetchQuestion();
-
     } catch (error) {
       console.log(error);
-
-      alert(
-        "Failed to evaluate code."
-      );
+      setConsoleOutput("Failed to evaluate code.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const showHint = () => {
-    alert(
-      question?.hint ||
-      "No hint available."
+    setConsoleOutput(
+      question?.hint || "No hint available."
     );
   };
-
-  useEffect(() => {
-    fetchQuestion();
-  }, []);
 
   return (
     <div className="flex min-h-screen bg-[#1e1e1e]">
@@ -182,10 +250,29 @@ ${evaluationData.result.feedback}`
         <TopNavbar />
 
         <main className="flex flex-1 overflow-hidden">
-
-          {/* Question Panel */}
-
           <div className="w-[35%] overflow-y-auto border-r border-[#333] bg-[#252526] p-6">
+            <div className="mb-4">
+              <label className="mb-2 block text-sm font-semibold text-gray-300">
+                Language
+              </label>
+
+              <select
+                value={selectedLanguage}
+                onChange={(e) =>
+                  setSelectedLanguage(e.target.value)
+                }
+                className="w-full rounded-xl border border-[#444] bg-[#1e1e1e] px-4 py-3 text-white outline-none"
+              >
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+                <option value="typescript">TypeScript</option>
+                <option value="go">Go</option>
+                <option value="rust">Rust</option>
+              </select>
+            </div>
 
             {loading ? (
               <h1 className="text-2xl text-white">
@@ -194,19 +281,21 @@ ${evaluationData.result.feedback}`
             ) : (
               <>
                 <h1 className="text-3xl font-bold text-white">
-                  {question?.title}
+                  {question?.title || "Coding Arena"}
                 </h1>
 
-                <div className="mt-4 flex gap-3">
-
+                <div className="mt-4 flex flex-wrap gap-3">
                   <span className="rounded-lg bg-blue-500/20 px-3 py-1 text-blue-400">
-                    {question?.difficulty}
+                    {question?.difficulty || "Adaptive"}
                   </span>
 
                   <span className="rounded-lg bg-yellow-500/20 px-3 py-1 text-yellow-400">
-                    +{question?.xpReward} XP
+                    +{question?.xpReward || 50} XP
                   </span>
 
+                  <span className="rounded-lg bg-cyan-500/20 px-3 py-1 text-cyan-400">
+                    {question?.topic || "General"}
+                  </span>
                 </div>
 
                 <p className="mt-6 whitespace-pre-wrap text-gray-300">
@@ -214,33 +303,35 @@ ${evaluationData.result.feedback}`
                 </p>
               </>
             )}
-
           </div>
 
-          {/* Code Editor */}
-
           <div className="flex flex-1 flex-col bg-[#1e1e1e]">
+            <div className="flex items-center justify-between border-b border-[#333] bg-[#2d2d2d] px-4 py-2 text-gray-300">
+              <span>solution.{languageLabels[selectedLanguage]?.toLowerCase() || "js"}</span>
 
-            <div className="border-b border-[#333] bg-[#2d2d2d] px-4 py-2 text-gray-300">
-              solution.js
+              <button
+                onClick={runCode}
+                disabled={running}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+              >
+                {running ? "Running..." : "Run Code"}
+              </button>
             </div>
 
             <textarea
               value={code}
-              onChange={(e) =>
-                setCode(e.target.value)
-              }
+              onChange={(e) => setCode(e.target.value)}
               spellCheck={false}
               className="flex-1 resize-none bg-[#1e1e1e] p-6 font-mono text-sm text-[#d4d4d4] outline-none"
             />
 
-            <div className="flex gap-4 border-t border-[#333] bg-[#252526] p-4">
-
+            <div className="flex flex-wrap gap-4 border-t border-[#333] bg-[#252526] p-4">
               <button
                 onClick={submitCode}
-                className="rounded-lg bg-green-600 px-5 py-2 font-bold hover:bg-green-500"
+                disabled={submitting}
+                className="rounded-lg bg-green-600 px-5 py-2 font-bold hover:bg-green-500 disabled:opacity-60"
               >
-                Submit
+                {submitting ? "Submitting..." : "Submit"}
               </button>
 
               <button
@@ -256,15 +347,20 @@ ${evaluationData.result.feedback}`
               >
                 Next Question
               </button>
-
             </div>
 
+            <div className="border-t border-[#333] bg-[#101010] p-4">
+              <div className="mb-3 text-sm font-semibold text-gray-300">
+                Console Output
+              </div>
+
+              <pre className="min-h-40 whitespace-pre-wrap rounded-2xl border border-[#333] bg-black p-4 font-mono text-sm text-green-400">
+                {consoleOutput}
+              </pre>
+            </div>
           </div>
-
         </main>
-
       </div>
-
     </div>
   );
 }
